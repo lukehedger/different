@@ -1,6 +1,13 @@
 ---
 name: prose
-description: How to write prose. Apply to every artefact that leaves the session as words: documentation, README files, PR descriptions, PR review comments, tickets, issues, ADRs and commit message bodies. Use when drafting or editing any of those. Also use it when asked to "rewrite this", "tighten this", "check the wording" or "make this read better". Covers simplified technical English, punctuation (no em dashes, no Oxford comma), British spelling and the phrasings to avoid.
+description: >-
+  How to write prose. Apply to every artefact that leaves the session as words:
+  documentation, README files, PR descriptions, PR review comments, tickets,
+  issues, ADRs and commit message bodies. Use when drafting or editing any of
+  those. Also use it when asked to "rewrite this", "tighten this",
+  "check the wording" or "make this read better". Covers simplified technical
+  English, punctuation (no em dashes, no Oxford comma), British spelling and
+  the phrasings to avoid.
 ---
 
 # Writing
