@@ -44,7 +44,7 @@ const referencedTypeNames = (node: unknown, names: Set<string> = new Set()): Set
 
 const ARITHMETIC = new Set(["+", "-", "*", "/", "%", "**", "<", "<=", ">", ">="]);
 const EVENT_TYPES = new Set(["deposited", "withdrawn"]);
-const BRANDED = new Set(["Cents", "State", "Event"]);
+const BRANDED = new Set(["Balance", "Amount", "State", "Command", "Event"]);
 const MUTATING_SQL = /\b(UPDATE|DELETE|DROP|TRUNCATE|REPLACE|ALTER)\b/i;
 
 export default {
@@ -108,7 +108,7 @@ export default {
         if (hit !== undefined)
           context.report({
             node,
-            message: `cast to ${hit} mints Cents unchecked: let the decider validate it`,
+            message: `cast to ${hit} mints money unchecked: let the decider parse it`,
           });
       };
       return { TSAsExpression: check, TSTypeAssertion: check };

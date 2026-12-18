@@ -10,15 +10,17 @@ import * as gs from "@hegeldev/hegel/generators";
 
 import { createApp } from "./api";
 import {
-  type Cents,
+  type Balance,
   type Command,
-  cents,
   decide,
   type Event,
   evolve,
   fold,
   initialState,
   type State,
+  toAmount,
+  toBalance,
+  toCommand,
   toEvent,
 } from "./decider";
 
@@ -49,14 +51,15 @@ function expectAssertion(fn: () => unknown, what: string) {
 
 // --- generators -------------------------------------------------------------
 
-/** valid money for tests, minted through the decider's own checked cents() */
-const money = (options: gs.IntegerOptions) => gs.integers(options).map(cents);
+/** valid money for tests, minted through the decider's own checked parsers */
+const balanceIn = (options: gs.IntegerOptions) => gs.integers(options).map(toBalance);
+const amountIn = (options: gs.IntegerOptions) => gs.integers(options).map(toAmount);
 
 /** the one sanctioned unchecked cast: fabricating corrupt inputs that the types forbid */
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion
 const forge = <T>(value: unknown): T => value as T;
-const balances = money({ minValue: 0 });
-const amounts = money({ minValue: 1 });
+const balances = balanceIn({ minValue: 0 });
+const amounts = amountIn({ minValue: 1 });
 const commandTypes = gs.sampledFrom(["deposit", "withdraw"] as const);
 
 // independent oracle for a valid amount
@@ -80,14 +83,20 @@ const invalidAmounts: gs.PrintableGenerator<unknown> = gs.oneOf<unknown>(
   gs.just(undefined),
 );
 
-// amounts aimed at the boundaries of the current balance, plus the full domain either side
-const amountsAgainst = (balance: number): gs.PrintableGenerator<unknown> =>
-  gs.oneOf<unknown>(
-    money({ minValue: 1, maxValue: 1000 }),
+// valid amounts aimed at the boundaries of the current balance, plus the full domain
+const validAmountsAgainst = (balance: number) =>
+  gs.oneOf(
+    amountIn({ minValue: 1, maxValue: 1000 }),
     amounts,
-    gs.sampledFrom([balance, balance + 1, MAX - balance, MAX - balance + 1]),
-    invalidAmounts,
+    gs
+      .sampledFrom(
+        [balance, balance + 1, MAX - balance, MAX - balance + 1].filter(modelValidAmount),
+      )
+      .map(toAmount),
   );
+// untrusted amounts: the valid boundaries above, plus every class of invalid amount
+const amountsAgainst = (balance: number): gs.PrintableGenerator<unknown> =>
+  gs.oneOf<unknown>(validAmountsAgainst(balance), invalidAmounts);
 
 // JSON-safe hostile request bodies (raw text or JSON with no valid amount)
 const json: gs.PrintableGenerator<unknown> = gs.recursive<unknown>(
@@ -146,6 +155,12 @@ const corruptBalances = gs.oneOf<unknown>(
 
 type Outcome = { ok: true; balance: bigint } | { ok: false; rejection: string };
 
+/** the shell's pipeline: parse untrusted input, then decide on the parsed command */
+const submit = (type: Command["type"], amount: unknown, state: State) => {
+  const parsed = toCommand(type, amount);
+  return parsed.ok ? decide(parsed.command, state) : parsed;
+};
+
 /** reference model in bigint arithmetic, written from README.md rules, not from decider.ts */
 function model(balance: bigint, type: Command["type"], amount: unknown): Outcome {
   if (!modelValidAmount(amount)) return { ok: false, rejection: "invalid_amount" };
@@ -201,8 +216,8 @@ export const catalog: Record<string, Property> = {
       "deposit of a valid amount with balance + amount <= MAX_SAFE_INTEGER emits exactly [deposited amount]",
     testCases: 5000,
     check: (tc) => {
-      const balance = tc.draw(money({ minValue: 0, maxValue: MAX - 1 }), "balance");
-      const amount = tc.draw(money({ minValue: 1, maxValue: MAX - balance }), "amount");
+      const balance = tc.draw(balanceIn({ minValue: 0, maxValue: MAX - 1 }), "balance");
+      const amount = tc.draw(amountIn({ minValue: 1, maxValue: MAX - balance }), "amount");
       equal(
         decide({ type: "deposit", amount }, { balance }),
         { ok: true, events: [{ type: "deposited", amount }] },
@@ -215,8 +230,8 @@ export const catalog: Record<string, Property> = {
     description: "withdraw of a valid amount <= balance emits exactly [withdrawn amount]",
     testCases: 5000,
     check: (tc) => {
-      const balance = tc.draw(money({ minValue: 1 }), "balance");
-      const amount = tc.draw(money({ minValue: 1, maxValue: balance }), "amount");
+      const balance = tc.draw(balanceIn({ minValue: 1 }), "balance");
+      const amount = tc.draw(amountIn({ minValue: 1, maxValue: balance }), "amount");
       equal(
         decide({ type: "withdraw", amount }, { balance }),
         { ok: true, events: [{ type: "withdrawn", amount }] },
@@ -229,8 +244,8 @@ export const catalog: Record<string, Property> = {
     description: "evolving deposited(amount) yields exactly balance + amount",
     testCases: 5000,
     check: (tc) => {
-      const balance = tc.draw(money({ minValue: 0, maxValue: MAX - 1 }), "balance");
-      const amount = tc.draw(money({ minValue: 1, maxValue: MAX - balance }), "amount");
+      const balance = tc.draw(balanceIn({ minValue: 0, maxValue: MAX - 1 }), "balance");
+      const amount = tc.draw(amountIn({ minValue: 1, maxValue: MAX - balance }), "amount");
       const next = evolve({ balance }, { type: "deposited", amount });
       equal(BigInt(next.balance), BigInt(balance) + BigInt(amount), "balance");
     },
@@ -240,8 +255,8 @@ export const catalog: Record<string, Property> = {
     description: "evolving withdrawn(amount) yields exactly balance - amount",
     testCases: 5000,
     check: (tc) => {
-      const balance = tc.draw(money({ minValue: 1 }), "balance");
-      const amount = tc.draw(money({ minValue: 1, maxValue: balance }), "amount");
+      const balance = tc.draw(balanceIn({ minValue: 1 }), "balance");
+      const amount = tc.draw(amountIn({ minValue: 1, maxValue: balance }), "amount");
       const next = evolve({ balance }, { type: "withdrawn", amount });
       equal(BigInt(next.balance), BigInt(balance) - BigInt(amount), "balance");
     },
@@ -252,8 +267,8 @@ export const catalog: Record<string, Property> = {
       "depositing then withdrawing the same amount is accepted and restores the original balance",
     testCases: 5000,
     check: (tc) => {
-      const balance = tc.draw(money({ minValue: 0, maxValue: MAX - 1 }), "balance");
-      const amount = tc.draw(money({ minValue: 1, maxValue: MAX - balance }), "amount");
+      const balance = tc.draw(balanceIn({ minValue: 0, maxValue: MAX - 1 }), "balance");
+      const amount = tc.draw(amountIn({ minValue: 1, maxValue: MAX - balance }), "amount");
       const d1 = decide({ type: "deposit", amount }, { balance });
       expect(d1.ok, `deposit rejected: ${show(d1)}`);
       const mid = fold(d1.events, { balance });
@@ -270,8 +285,8 @@ export const catalog: Record<string, Property> = {
       "deposit of a valid amount with balance + amount > MAX_SAFE_INTEGER is rejected balance_overflow",
     testCases: 5000,
     check: (tc) => {
-      const balance = tc.draw(money({ minValue: 1 }), "balance");
-      const amount = tc.draw(money({ minValue: MAX - balance + 1 }), "amount");
+      const balance = tc.draw(balanceIn({ minValue: 1 }), "balance");
+      const amount = tc.draw(amountIn({ minValue: MAX - balance + 1 }), "amount");
       equal(
         decide({ type: "deposit", amount }, { balance }),
         { ok: false, rejection: "balance_overflow" },
@@ -285,8 +300,8 @@ export const catalog: Record<string, Property> = {
       "withdraw of a valid amount > balance is rejected insufficient_funds (no overdraft)",
     testCases: 5000,
     check: (tc) => {
-      const balance = tc.draw(money({ minValue: 0, maxValue: MAX - 1 }), "balance");
-      const amount = tc.draw(money({ minValue: balance + 1 }), "amount");
+      const balance = tc.draw(balanceIn({ minValue: 0, maxValue: MAX - 1 }), "balance");
+      const amount = tc.draw(amountIn({ minValue: balance + 1 }), "amount");
       equal(
         decide({ type: "withdraw", amount }, { balance }),
         { ok: false, rejection: "insufficient_funds" },
@@ -297,17 +312,23 @@ export const catalog: Record<string, Property> = {
 
   invalidAmountRejected: {
     description:
-      "any command whose amount is not a positive safe integer is rejected invalid_amount, whatever the balance",
+      "toCommand rejects invalid_amount for any amount that is not a positive safe integer",
     testCases: 5000,
     check: (tc) => {
       const type = tc.draw(commandTypes, "type");
-      const balance = tc.draw(balances, "balance");
       const amount = tc.draw(invalidAmounts, "amount");
-      equal(
-        decide({ type, amount }, { balance }),
-        { ok: false, rejection: "invalid_amount" },
-        "decision",
-      );
+      equal(toCommand(type, amount), { ok: false, rejection: "invalid_amount" }, "parsed");
+    },
+  },
+
+  toCommandParsesValidCommands: {
+    description:
+      "toCommand(type, n) returns exactly { type, amount: n } for every positive safe integer n",
+    testCases: 2000,
+    check: (tc) => {
+      const type = tc.draw(commandTypes, "type");
+      const amount = tc.draw(gs.integers({ minValue: 1 }), "amount");
+      equal(toCommand(type, amount), { ok: true, command: { type, amount } }, "parsed");
     },
   },
 
@@ -317,9 +338,9 @@ export const catalog: Record<string, Property> = {
     check: (tc) => {
       const type = tc.draw(commandTypes, "type");
       const balance = tc.draw(balances, "balance");
-      const command = {
+      const command: Command = {
         type,
-        amount: tc.draw(amountsAgainst(balance), "amount"),
+        amount: tc.draw(validAmountsAgainst(balance), "amount"),
       };
       const state = { balance };
       const before = show([command, state]);
@@ -334,7 +355,7 @@ export const catalog: Record<string, Property> = {
     check: (tc) => {
       const type = tc.draw(commandTypes, "type");
       const balance = tc.draw(balances, "balance");
-      const amount = tc.draw(amountsAgainst(balance), "amount");
+      const amount = tc.draw(validAmountsAgainst(balance), "amount");
       equal(
         decide({ type, amount }, { balance }),
         decide({ type, amount }, { balance }),
@@ -351,8 +372,20 @@ export const catalog: Record<string, Property> = {
     check: (tc) => {
       const type = tc.draw(commandTypes, "type");
       const balance = tc.draw(corruptBalances, "balance");
-      const amount = tc.draw(gs.oneOf<unknown>(amounts, invalidAmounts), "amount");
+      const amount = tc.draw(amounts, "amount");
       expectAssertion(() => decide({ type, amount }, forge<State>({ balance })), "decide");
+    },
+  },
+
+  decideAssertsOnCorruptCommand: {
+    description:
+      "decide throws on a command whose amount is not a positive safe integer (it only takes parsed commands)",
+    testCases: 2000,
+    check: (tc) => {
+      const type = tc.draw(commandTypes, "type");
+      const balance = tc.draw(balances, "balance");
+      const amount = tc.draw(invalidAmounts, "amount");
+      expectAssertion(() => decide(forge<Command>({ type, amount }), { balance }), "decide");
     },
   },
 
@@ -380,7 +413,7 @@ export const catalog: Record<string, Property> = {
         corrupt.push(
           gs.record({
             type: gs.just("withdrawn"),
-            amount: money({ minValue: balance + 1 }),
+            amount: amountIn({ minValue: balance + 1 }),
           }),
         );
       // overflow: only exists when some safe amount pushes the balance past MAX
@@ -388,7 +421,7 @@ export const catalog: Record<string, Property> = {
         corrupt.push(
           gs.record({
             type: gs.just("deposited"),
-            amount: money({ minValue: MAX - balance + 1 }),
+            amount: amountIn({ minValue: MAX - balance + 1 }),
           }),
         );
       const event = tc.draw(gs.oneOf(...corrupt), "event");
@@ -428,16 +461,30 @@ export const catalog: Record<string, Property> = {
     },
   },
 
+  toCommandAssertsOnUnknownType: {
+    description:
+      "toCommand throws on an unknown command type, whatever the amount (a bad amount must not mask it)",
+    testCases: 2000,
+    check: (tc) => {
+      const type = tc.draw(
+        gs.text().filter((t) => t !== "deposit" && t !== "withdraw"),
+        "type",
+      );
+      const amount = tc.draw(gs.oneOf<unknown>(amounts, invalidAmounts), "amount");
+      expectAssertion(() => toCommand(forge<Command["type"]>(type), amount), "toCommand");
+    },
+  },
+
   initialStateUnchangedByUse: {
     description:
       "initialState keeps meaning a zero balance no matter what is done with fold results",
     testCases: 1000,
     check: (tc) => {
-      const deposits = tc.draw(gs.arrays(money({ minValue: 1, maxValue: 1000 })), "deposits");
+      const deposits = tc.draw(gs.arrays(amountIn({ minValue: 1, maxValue: 1000 })), "deposits");
       const state = fold(deposits.map((amount): Event => ({ type: "deposited", amount })));
       const scribble = tc.draw(gs.integers(), "scribble");
       try {
-        state.balance = forge<Cents>(scribble);
+        state.balance = forge<Balance>(scribble);
       } catch {
         // a frozen result is fine; only initialState matters
       }
@@ -445,21 +492,41 @@ export const catalog: Record<string, Property> = {
     },
   },
 
-  centsMintsValidMoney: {
-    description: "cents(n) returns n unchanged for every non-negative safe integer",
+  toBalanceMintsValidBalance: {
+    description: "toBalance(n) returns n unchanged for every non-negative safe integer",
     testCases: 2000,
     check: (tc) => {
       const n = tc.draw(gs.integers({ minValue: 0 }), "n");
-      equal(cents(n), n, "cents");
+      equal(toBalance(n), n, "toBalance");
     },
   },
 
-  centsAssertsOnNonMoney: {
-    description: "cents throws an assertion for anything that is not a non-negative safe integer",
+  toBalanceAssertsOnNonBalance: {
+    description:
+      "toBalance throws an assertion for anything that is not a non-negative safe integer",
     testCases: 2000,
     check: (tc) => {
       const value = tc.draw(corruptBalances, "value");
-      expectAssertion(() => cents(value), "cents");
+      expectAssertion(() => toBalance(value), "toBalance");
+    },
+  },
+
+  toAmountMintsValidAmount: {
+    description: "toAmount(n) returns n unchanged for every positive safe integer",
+    testCases: 2000,
+    check: (tc) => {
+      const n = tc.draw(gs.integers({ minValue: 1 }), "n");
+      equal(toAmount(n), n, "toAmount");
+    },
+  },
+
+  toAmountAssertsOnNonAmount: {
+    description:
+      "toAmount throws an assertion for anything that is not a positive safe integer, zero included",
+    testCases: 2000,
+    check: (tc) => {
+      const value = tc.draw(gs.oneOf<unknown>(gs.just(0), invalidAmounts), "value");
+      expectAssertion(() => toAmount(value), "toAmount");
     },
   },
 
@@ -528,7 +595,7 @@ export const catalog: Record<string, Property> = {
             command: (tc, s: { state: State; model: bigint }) => {
               const type = tc.draw(commandTypes, "type");
               const amount = tc.draw(amountsAgainst(s.state.balance), "amount");
-              const decision = decide({ type, amount }, s.state);
+              const decision = submit(type, amount, s.state);
               const expected = model(s.model, type, amount);
               if (!expected.ok) return equal(decision, expected, "rejection");
               expect(decision.ok, `accepted by model, rejected by decider: ${show(decision)}`);
@@ -626,7 +693,7 @@ export const catalog: Record<string, Property> = {
           gs.tuples(
             commandTypes,
             gs.oneOf<unknown>(
-              money({ minValue: 1, maxValue: 1000 }),
+              amountIn({ minValue: 1, maxValue: 1000 }),
               amounts,
               invalidAmounts.filter((a) => typeof a !== "bigint"),
             ),
@@ -711,7 +778,7 @@ export const catalog: Record<string, Property> = {
       const db = new Database(":memory:");
       const app = createApp(db);
       const stepAmounts = gs.oneOf<unknown>(
-        money({ minValue: 1, maxValue: 1000 }),
+        amountIn({ minValue: 1, maxValue: 1000 }),
         amounts,
         invalidAmounts.filter((a) => typeof a !== "bigint"),
       );

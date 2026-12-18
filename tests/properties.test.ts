@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 
 import * as hegel from "@hegeldev/hegel";
 
-import { cents, type Event, fold } from "../decider";
+import { type Event, fold, toAmount, toBalance } from "../decider";
 import { catalog } from "../properties";
 
 for (const [name, property] of Object.entries(catalog)) {
@@ -25,8 +25,8 @@ for (const [name, property] of Object.entries(catalog)) {
 test("scale: fold over 500k events", () => {
   const events: Event[] = Array.from({ length: 500_000 }, (_, i) => ({
     type: i % 2 ? "withdrawn" : "deposited",
-    amount: cents(7),
+    amount: toAmount(7),
   }));
-  expect(fold(events)).toEqual({ balance: cents(0) });
-  expect(fold(events.slice(0, -1))).toEqual({ balance: cents(7) });
+  expect(fold(events)).toEqual({ balance: toBalance(0) });
+  expect(fold(events.slice(0, -1))).toEqual({ balance: toBalance(7) });
 });

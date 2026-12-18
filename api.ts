@@ -4,7 +4,7 @@ import { Database } from "bun:sqlite";
 
 import { Hono } from "hono";
 
-import { decide, fold, toEvent, type Command } from "./decider";
+import { decide, fold, toCommand, toEvent, type Command } from "./decider";
 
 export function createApp(db = new Database(":memory:")) {
   db.run("CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY, data TEXT NOT NULL)");
@@ -30,7 +30,8 @@ export function createApp(db = new Database(":memory:")) {
   for (const type of ["deposit", "withdraw"] as const) {
     app.post(`/${type}`, async (c) => {
       const body = await c.req.json<{ amount?: unknown } | null>().catch(() => null);
-      const result = handle({ type, amount: body?.amount });
+      const parsed = toCommand(type, body?.amount);
+      const result = parsed.ok ? handle(parsed.command) : parsed;
       return result.ok ? c.json(result.state) : c.json({ rejection: result.rejection }, 422);
     });
   }

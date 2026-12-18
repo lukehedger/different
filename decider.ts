@@ -1,40 +1,57 @@
 // functional event sourcing provider
 // apply negative space programming via assertions and rejections
 
-declare const brand: unique symbol;
-export type Cents = number & { readonly [brand]: "Cents" };
+// parse, don't validate: untrusted input is parsed once, at the edge, into branded types,
+// so a value's type is proof it was checked
 
-export type State = { balance: Cents };
-export type Command = { type: "deposit" | "withdraw"; amount: unknown };
-export type Event = { type: "deposited" | "withdrawn"; amount: Cents };
+declare const brand: unique symbol;
+/** money held: a non-negative safe integer number of cents */
+export type Balance = number & { readonly [brand]: "Balance" };
+/** money moved: a positive safe integer number of cents */
+export type Amount = number & { readonly [brand]: "Amount" };
+
+export type State = { balance: Balance };
+export type Command = { type: "deposit" | "withdraw"; amount: Amount };
+export type Event = { type: "deposited" | "withdrawn"; amount: Amount };
 export type Rejection = "invalid_amount" | "insufficient_funds" | "balance_overflow";
+export type Parsed = { ok: true; command: Command } | { ok: false; rejection: "invalid_amount" };
 export type Decision = { ok: true; events: Event[] } | { ok: false; rejection: Rejection };
 
 function assert(condition: boolean, message: string): asserts condition {
   if (!condition) throw new Error(`assertion failed: ${message}`);
 }
 
-const isAmount = (n: unknown): n is Cents =>
+const isAmount = (n: unknown): n is Amount =>
   typeof n === "number" && Number.isSafeInteger(n) && n > 0;
-const isBalance = (n: unknown): n is Cents =>
+const isBalance = (n: unknown): n is Balance =>
   typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+const isCommandType = (t: unknown): t is Command["type"] => t === "deposit" || t === "withdraw";
 const reject = (rejection: Rejection): Decision => ({ ok: false, rejection });
 
-export function cents(value: unknown): Cents {
-  assert(isBalance(value), `not cents: ${String(value)}`);
+export function toBalance(value: unknown): Balance {
+  assert(isBalance(value), `not a balance: ${String(value)}`);
   return value;
 }
 
-export const initialState: State = Object.freeze({ balance: cents(0) });
+export function toAmount(value: unknown): Amount {
+  assert(isAmount(value), `not an amount: ${String(value)}`);
+  return value;
+}
+
+export const initialState: State = Object.freeze({ balance: toBalance(0) });
+
+/** parse untrusted input into a Command; a bad amount is the caller's mistake, so it is a rejection */
+export function toCommand(type: Command["type"], amount: unknown): Parsed {
+  assert(isCommandType(type), `unknown command ${String(type)}`);
+  if (!isAmount(amount)) return { ok: false, rejection: "invalid_amount" };
+  return { ok: true, command: { type, amount } };
+}
 
 export function decide(command: Command, state: State): Decision {
   assert(isBalance(state.balance), `invalid state balance ${state.balance}`);
-  assert(
-    command.type === "deposit" || command.type === "withdraw",
-    `unknown command ${command.type}`,
-  );
+  assert(isCommandType(command.type), `unknown command ${command.type}`);
+  assert(isAmount(command.amount), `invalid command amount ${command.amount}`);
   const amount = command.amount;
-  if (!isAmount(amount)) return reject("invalid_amount");
   if (command.type === "deposit") {
     if (amount > Number.MAX_SAFE_INTEGER - state.balance) return reject("balance_overflow");
     return { ok: true, events: [{ type: "deposited", amount }] };

@@ -66,7 +66,9 @@ tester.run("append-only-log", rules["append-only-log"], {
 tester.run("mint-cents-in-decider", rules["mint-cents-in-decider"], {
   valid: [ts(`const e = toEvent(JSON.parse(row)); const n = x as number;`)],
   invalid: [
-    bad(`const c = 5 as Cents;`),
+    bad(`const b = 5 as Balance;`),
+    bad(`const a = 5 as Amount;`),
+    bad(`const k = body as Command;`),
     bad(`const e = JSON.parse(row) as Event;`),
     bad(`const s = <State>{ balance: 1 };`),
     bad(`const es = rows as unknown as Array<Event>;`),
