@@ -1,0 +1,24 @@
+{
+  "name": "mescal",
+  "private": true,
+  "description": "Mechanically enforced software correctness",
+  "type": "module",
+  "scripts": {
+    "start": "bun api.ts",
+    "lint": "oxlint --deny-warnings",
+    "test": "bun test",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "verify": "bun run lint && bun run fmt:check && bun test"
+  },
+  "dependencies": {
+    "hono": "^5.0.3"
+  },
+  "devDependencies": {
+    "@hegeldev/hegel": "^0.6.7",
+    "@types/bun": "^1.4.5",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "^7.1.2000"
+  }
+}

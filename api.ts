@@ -1,0 +1,40 @@
+// thin shell translate requests to commands for decider and store/load events from bun sqlite event log
+
+import { Database } from "bun:sqlite";
+
+import { Hono } from "hono";
+
+import { decide, fold, toEvent, type Command } from "./decider";
+
+export function createApp(db = new Database(":memory:")) {
+  db.run("CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY, data TEXT NOT NULL)");
+  const load = () =>
+    fold(
+      db
+        .query<{ data: string }, []>("SELECT data FROM events ORDER BY seq")
+        .all()
+        .map((r) => toEvent(JSON.parse(r.data))),
+    );
+  const append = db.prepare("INSERT INTO events (data) VALUES (?)");
+
+  const handle = db.transaction((command: Command) => {
+    const state = load();
+    const decision = decide(command, state);
+    if (!decision.ok) return decision;
+    for (const event of decision.events) append.run(JSON.stringify(event));
+    return { ...decision, state: fold(decision.events, state) };
+  });
+
+  const app = new Hono();
+  app.get("/balance", (c) => c.json(load()));
+  for (const type of ["deposit", "withdraw"] as const) {
+    app.post(`/${type}`, async (c) => {
+      const body = await c.req.json<{ amount?: unknown } | null>().catch(() => null);
+      const result = handle({ type, amount: body?.amount });
+      return result.ok ? c.json(result.state) : c.json({ rejection: result.rejection }, 422);
+    });
+  }
+  return app;
+}
+
+if (import.meta.main) Bun.serve({ fetch: createApp(new Database("bank.sqlite")).fetch });

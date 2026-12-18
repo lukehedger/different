@@ -1,0 +1,86 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "options": {
+    "typeAware": true,
+    "typeCheck": true,
+    "denyWarnings": true,
+    "reportUnusedDisableDirectives": "error"
+  },
+  "jsPlugins": ["./fitness.ts"],
+  "overrides": [
+    {
+      "files": ["decider.ts"],
+      "rules": {
+        "bank/self-contained": "error",
+        "bank/throw-only-in-assert": "error",
+        "bank/no-try": "error",
+        "bank/immutable": "error",
+        "no-restricted-globals": [
+          "error",
+          "Date",
+          "console",
+          "process",
+          "Bun",
+          "fetch",
+          "crypto",
+          "performance",
+          "setTimeout",
+          "setInterval",
+          "queueMicrotask",
+          "globalThis"
+        ],
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "Math",
+            "property": "random"
+          }
+        ]
+      }
+    },
+    {
+      "files": ["api.ts"],
+      "rules": {
+        "bank/no-try": "error",
+        "bank/no-domain-logic": "error",
+        "bank/append-only-log": "error",
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "./decider",
+                "importNames": ["evolve", "initialState"],
+                "message": "the shell rebuilds state with fold() only"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["*.ts"],
+      "excludeFiles": ["decider.ts", "properties.ts", "*.test.ts"],
+      "rules": {
+        "bank/mint-cents-in-decider": "error"
+      }
+    }
+  ],
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/no-unsafe-type-assertion": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "typescript/no-unnecessary-type-assertion": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/strict-boolean-expressions": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/restrict-plus-operands": "error",
+    "typescript/restrict-template-expressions": "error"
+  }
+}
