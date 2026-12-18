@@ -1,20 +1,20 @@
-// type-level tests: checked by lint `typeCheck`, never run.
-// each @ts-expect-error must stay an error; if a brand weakens, the directive goes unused and lint fails.
+// Type-level tests. Lint `typeCheck` checks this file. Nothing runs it.
+// Each @ts-expect-error must stay an error. If a brand weakens, the directive goes unused and lint fails.
 
 import { type Amount, type Balance, type Command, toAmount, toBalance } from "../decider";
 
 const balance: Balance = toBalance(1);
 const amount: Amount = toAmount(1);
 
-// @ts-expect-error a balance is not an amount: it may be zero
+// @ts-expect-error A balance is not an amount: a balance may be zero.
 export const balanceAsAmount: Amount = balance;
-// @ts-expect-error an amount is not a balance: the brands are distinct
+// @ts-expect-error An amount is not a balance: the brands are distinct.
 export const amountAsBalance: Balance = amount;
-// @ts-expect-error a plain number is not an amount: it must be parsed by toAmount
+// @ts-expect-error A plain number is not an amount: only toAmount mints one.
 export const numberAsAmount: Amount = 1;
-// @ts-expect-error an unparsed amount cannot form a command: it must be parsed by toCommand
+// @ts-expect-error An unparsed amount cannot form a command: only toCommand parses one.
 export const unparsedCommand: Command = { type: "deposit", amount: 1 as unknown };
-// @ts-expect-error a balance cannot form a command
+// @ts-expect-error A balance cannot form a command.
 export const balanceCommand: Command = { type: "withdraw", amount: balance };
 
 export const parsedCommand: Command = { type: "deposit", amount };

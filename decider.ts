@@ -1,13 +1,15 @@
-// functional event sourcing provider
-// apply negative space programming via assertions and rejections
+// The decider for a bank account, in the functional event-sourcing style.
+// The decide function turns a command into events. The evolve function applies one event to a state.
+// Negative space programming: a rejection returns an expected failure.
+// An assertion throws on a state, event or command that should never exist.
 
-// parse, don't validate: untrusted input is parsed once, at the edge, into branded types,
-// so a value's type is proof it was checked
+// Parse, don't validate: toCommand and toEvent parse untrusted input into branded types once, at the edge.
+// A branded type then proves that the value passed the check.
 
 declare const brand: unique symbol;
-/** money held: a non-negative safe integer number of cents */
+/** Money held: a non-negative safe integer number of cents. */
 export type Balance = number & { readonly [brand]: "Balance" };
-/** money moved: a positive safe integer number of cents */
+/** Money moved: a positive safe integer number of cents. */
 export type Amount = number & { readonly [brand]: "Amount" };
 
 export type State = { balance: Balance };
@@ -40,7 +42,10 @@ export function toAmount(value: unknown): Amount {
 
 export const initialState: State = Object.freeze({ balance: toBalance(0) });
 
-/** parse untrusted input into a Command; a bad amount is the caller's mistake, so it is a rejection */
+/**
+ * Parses untrusted input into a Command. A bad amount is the caller's mistake, so it returns a rejection.
+ * An unknown command type is a bug, so it throws an assertion.
+ */
 export function toCommand(type: Command["type"], amount: unknown): Parsed {
   assert(isCommandType(type), `unknown command ${String(type)}`);
   if (!isAmount(amount)) return { ok: false, rejection: "invalid_amount" };

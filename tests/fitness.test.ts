@@ -1,4 +1,4 @@
-// fitness function tests: each rule fires on a violation and stays quiet on the idiom it protects
+// Fitness function tests. Each rule fires on a violation and stays quiet on the idiom it protects.
 
 import { describe, it } from "bun:test";
 

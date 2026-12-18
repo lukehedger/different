@@ -1,7 +1,5 @@
-// property catalog
-//
-// each entry is one property, grounded in the rules in README.md.
-// properties.test.ts runs every entry with hegel.
+// The property catalogue. Each entry is one property, grounded in a rule in README.md.
+// Hegel runs every entry through tests/properties.test.ts.
 
 import { Database } from "bun:sqlite";
 
@@ -36,7 +34,7 @@ const show = (v: unknown) =>
   JSON.stringify(v, (_key: string, x: unknown): unknown => (typeof x === "bigint" ? `${x}n` : x));
 const equal = (a: unknown, b: unknown, what: string) =>
   expect(show(a) === show(b), `${what}: ${show(a)} !== ${show(b)}`);
-/** the call must fail via the decider's own assertion, not by crashing some other way or returning */
+/** Passes only when fn throws the decider's own assertion. Any other error, or a return, fails the property. */
 function expectAssertion(fn: () => unknown, what: string) {
   try {
     fn();
@@ -49,24 +47,24 @@ function expectAssertion(fn: () => unknown, what: string) {
   throw new Error(`${what} accepted corrupt input`);
 }
 
-// --- generators -------------------------------------------------------------
+// --- Generators -------------------------------------------------------------
 
-/** valid money for tests, minted through the decider's own checked parsers */
+/** Valid money for tests. The decider's checked parsers mint it, so no test casts money into a brand. */
 const balanceIn = (options: gs.IntegerOptions) => gs.integers(options).map(toBalance);
 const amountIn = (options: gs.IntegerOptions) => gs.integers(options).map(toAmount);
 
-/** the one sanctioned unchecked cast: fabricating corrupt inputs that the types forbid */
+/** The one sanctioned unchecked cast. Properties use it to fabricate corrupt inputs that the types forbid. */
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion
 const forge = <T>(value: unknown): T => value as T;
 const balances = balanceIn({ minValue: 0 });
 const amounts = amountIn({ minValue: 1 });
 const commandTypes = gs.sampledFrom(["deposit", "withdraw"] as const);
 
-// independent oracle for a valid amount
+// An oracle for a valid amount. It shares no code with the decider's isAmount, so a bug in either shows as a disagreement.
 const modelValidAmount = (a: unknown): a is number =>
   typeof a === "number" && Number.isInteger(a) && a >= 1 && a <= MAX;
 
-// every class of non-amount: zero/negative, unsafe magnitudes, infinities, fractions, NaN, wrong JS types
+// Every class of non-amount: zero or negative, unsafe magnitudes, infinities, fractions, NaN and wrong JS types.
 const invalidAmounts: gs.PrintableGenerator<unknown> = gs.oneOf<unknown>(
   gs.integers({ maxValue: 0 }),
   gs.just(-0),
@@ -83,7 +81,7 @@ const invalidAmounts: gs.PrintableGenerator<unknown> = gs.oneOf<unknown>(
   gs.just(undefined),
 );
 
-// valid amounts aimed at the boundaries of the current balance, plus the full domain
+// Valid amounts aimed at the boundaries of the current balance, plus the full domain.
 const validAmountsAgainst = (balance: number) =>
   gs.oneOf(
     amountIn({ minValue: 1, maxValue: 1000 }),
@@ -94,11 +92,11 @@ const validAmountsAgainst = (balance: number) =>
       )
       .map(toAmount),
   );
-// untrusted amounts: the valid boundaries above, plus every class of invalid amount
+// Untrusted amounts: the valid boundaries above, plus every class of invalid amount.
 const amountsAgainst = (balance: number): gs.PrintableGenerator<unknown> =>
   gs.oneOf<unknown>(validAmountsAgainst(balance), invalidAmounts);
 
-// JSON-safe hostile request bodies (raw text or JSON with no valid amount)
+// JSON-safe hostile request bodies: raw text, or JSON with no valid amount.
 const json: gs.PrintableGenerator<unknown> = gs.recursive<unknown>(
   gs.oneOf<unknown>(
     gs.none(),
@@ -142,7 +140,7 @@ const hostileBodies: gs.PrintableGenerator<string> = gs
   )
   .filter((body) => !carriesValidAmount(body));
 
-// a state with arbitrary valid balance, or a corrupt one
+// Balances that no valid state can hold.
 const corruptBalances = gs.oneOf<unknown>(
   gs.integers({ maxValue: -1 }),
   gs.floats({ minValue: 2 ** 53, allowInfinity: true }),
@@ -151,17 +149,20 @@ const corruptBalances = gs.oneOf<unknown>(
   gs.none(),
 );
 
-// --- model ------------------------------------------------------------------
+// --- Model ------------------------------------------------------------------
 
 type Outcome = { ok: true; balance: bigint } | { ok: false; rejection: string };
 
-/** the shell's pipeline: parse untrusted input, then decide on the parsed command */
+/** The shell's pipeline: parse untrusted input, then decide on the parsed command. */
 const submit = (type: Command["type"], amount: unknown, state: State) => {
   const parsed = toCommand(type, amount);
   return parsed.ok ? decide(parsed.command, state) : parsed;
 };
 
-/** reference model in bigint arithmetic, written from README.md rules, not from decider.ts */
+/**
+ * The reference model, in bigint arithmetic. It follows the rules in README.md.
+ * It shares no code with decider.ts, so it cannot inherit a decider bug.
+ */
 function model(balance: bigint, type: Command["type"], amount: unknown): Outcome {
   if (!modelValidAmount(amount)) return { ok: false, rejection: "invalid_amount" };
   const a = BigInt(amount);
@@ -206,10 +207,10 @@ const getBalance = async (app: ReturnType<typeof createApp>) => {
   return body.balance;
 };
 
-// --- catalog ----------------------------------------------------------------
+// --- Catalogue --------------------------------------------------------------
 
 export const catalog: Record<string, Property> = {
-  // decider: accept direction
+  // Decider properties in the accept direction.
 
   depositWithinLimitEmitsDeposited: {
     description:
@@ -278,7 +279,7 @@ export const catalog: Record<string, Property> = {
     },
   },
 
-  // decider: reject direction
+  // Decider properties in the reject direction.
 
   depositBeyondLimitRejectedOverflow: {
     description:
@@ -364,7 +365,7 @@ export const catalog: Record<string, Property> = {
     },
   },
 
-  // decider: assertions (corrupt state or events are bugs, never silently accepted)
+  // Decider assertions. A corrupt state or event is a bug, so the decider throws on it.
 
   decideAssertsOnCorruptState: {
     description: "decide throws on a state whose balance is not a non-negative safe integer",
@@ -408,7 +409,7 @@ export const catalog: Record<string, Property> = {
           amount: amounts,
         }),
       ];
-      // overdraw: only exists when some safe amount exceeds the balance
+      // An overdraw exists only when some safe amount exceeds the balance.
       if (balance < MAX)
         corrupt.push(
           gs.record({
@@ -416,7 +417,7 @@ export const catalog: Record<string, Property> = {
             amount: amountIn({ minValue: balance + 1 }),
           }),
         );
-      // overflow: only exists when some safe amount pushes the balance past MAX
+      // An overflow exists only when some safe amount pushes the balance past MAX.
       if (balance > 0)
         corrupt.push(
           gs.record({
@@ -486,7 +487,7 @@ export const catalog: Record<string, Property> = {
       try {
         state.balance = forge<Balance>(scribble);
       } catch {
-        // a frozen result is fine; only initialState matters
+        // The fold result may be frozen, so the write can throw. Only initialState matters here.
       }
       equal(initialState, { balance: 0 }, "initialState");
     },
@@ -580,7 +581,7 @@ export const catalog: Record<string, Property> = {
     },
   },
 
-  // decider: model-based
+  // Decider properties checked against the reference model.
 
   commandSequenceMatchesModel: {
     description:
@@ -612,7 +613,7 @@ export const catalog: Record<string, Property> = {
     },
   },
 
-  // api
+  // API properties.
 
   apiMatchesModel: {
     description:
@@ -737,7 +738,7 @@ export const catalog: Record<string, Property> = {
           .map((type) => JSON.stringify({ type, amount: 1 })),
         gs.text().filter((t) => !isJson(t)),
       ];
-      // overdraw / overflow events only exist for some balances
+      // Overdraw and overflow events exist only for some balances.
       if (balance < MAX)
         corrupts.push(
           gs

@@ -1,4 +1,4 @@
-// property tests
+// Runs every property in the catalogue with hegel.
 
 import { expect, test } from "bun:test";
 
@@ -21,7 +21,7 @@ for (const [name, property] of Object.entries(catalog)) {
   );
 }
 
-// scale probe: per-element recursion or quadratic folding only shows at size
+// Scale probe. Per-element recursion or a quadratic fold shows only at size.
 test("scale: fold over 500k events", () => {
   const events: Event[] = Array.from({ length: 500_000 }, (_, i) => ({
     type: i % 2 ? "withdrawn" : "deposited",

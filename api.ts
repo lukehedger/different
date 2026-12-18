@@ -1,4 +1,5 @@
-// thin shell translate requests to commands for decider and store/load events from bun sqlite event log
+// The thin shell. It parses each request into a command for the decider.
+// It appends the decider's events to the bun:sqlite event log and folds the log into state.
 
 import { Database } from "bun:sqlite";
 
