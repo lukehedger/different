@@ -7,6 +7,21 @@ Mechanically enforced software correctness.
 - Assertions - throw on things that should never happen (corrupt state or event, or an unknown command type)
 - Properties - property catalog and tests
 
+## Parallel sessions
+
+`claude -w <name>` starts Claude Code in `.claude/worktrees/<name>`. The worktree has a detached HEAD at `origin/main` and no branch. Hooks in `.claude/hooks/` create and remove these worktrees. Work still goes straight to `main`:
+
+```sh
+git fetch && git rebase origin/main   # sync (no upstream, so plain `git pull` won't work)
+git push origin HEAD:main             # integrate (the pre-push `bun verify` still runs)
+```
+
+The remove hook refuses a worktree that has commits not on `origin/main`. It also refuses a worktree with uncommitted or untracked files. In a detached worktree, `HEAD` is the only ref that holds unpushed commits. Removing the worktree early loses them.
+
+A rewrite before the push, such as a squash, leaves the original commits off `origin/main`. The hook then keeps the worktree. Remove it by hand with `git worktree remove`.
+
+Claude Code keeps the worktrees that subagents create. Remove those by hand too.
+
 ## Rules
 
 For information only. All rules are mechanically enforced.

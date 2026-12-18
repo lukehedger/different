@@ -1,3 +1,4 @@
 node_modules
 .hegel
 *.sqlite
+.claude/worktrees/
