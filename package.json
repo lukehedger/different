@@ -4,6 +4,7 @@
   "description": "Mechanically enforced software correctness",
   "type": "module",
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
     "start": "bun api.ts",
     "lint": "oxlint --deny-warnings",
     "test": "bun test",

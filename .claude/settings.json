@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && bun verify </dev/null >&2 || grep -q '\"stop_hook_active\": *true' || exit 2",
+            "timeout": 120,
+            "statusMessage": "Running bun verify..."
+          }
+        ]
+      }
+    ]
+  }
+}
