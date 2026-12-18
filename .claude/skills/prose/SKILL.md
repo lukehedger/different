@@ -9,7 +9,7 @@ This governs every artefact you produce in words. Draft first, then run the self
 
 ## Scope
 
-Applies to chat replies, code comments, documentation, README files, PR descriptions, PR review comments, tickets, issues, ADRs and commit message bodies.
+Applies to code comments, documentation, README files, PR descriptions, PR review comments, tickets, issues, ADRs and commit message bodies.
 
 Out of scope:
 
