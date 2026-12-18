@@ -9,7 +9,11 @@ Mechanically enforced software correctness.
 
 ## Parallel sessions
 
-`claude -w <name>` starts Claude Code in `.claude/worktrees/<name>`. The worktree has a detached HEAD at `origin/main` and no branch. Hooks in `.claude/hooks/` create and remove these worktrees. Work still goes straight to `main`:
+`claude -w <name>` starts Claude Code in `.claude/worktrees/<name>`. The worktree has a detached HEAD at `origin/main` and no branch. Hooks in `.claude/hooks/` create and remove these worktrees.
+
+A plain `claude` session also moves into a worktree. `AGENTS.md` tells the agent to call `EnterWorktree` before it changes any files. That tool runs the same hooks. The first turns of the session still run in the main checkout.
+
+Work still goes straight to `main`:
 
 ```sh
 git fetch && git rebase origin/main   # sync (no upstream, so plain `git pull` won't work)
