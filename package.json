@@ -8,9 +8,10 @@
     "start": "bun api.ts",
     "lint": "oxlint --deny-warnings",
     "test": "bun test",
+    "mutate": "bun mutate.ts",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
-    "verify": "bun run lint && bun run fmt:check && bun test"
+    "verify": "bun run lint && bun run fmt:check && bun test && bun run mutate"
   },
   "dependencies": {
     "hono": "^5.0.3"

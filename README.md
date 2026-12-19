@@ -6,6 +6,7 @@ Mechanically enforced software correctness.
 - **Rejections**: the expected failures, returned as values
 - **Assertions**: throw on a state, event or command that should never exist
 - **Properties**: the property catalogue and its tests
+- **Mutants**: the mutation catalogue, which tests the properties and the fitness functions
 
 ## Parallel sessions
 
@@ -26,9 +27,22 @@ A rewrite before the push, such as a squash, leaves the original commits off `or
 
 Claude Code keeps the worktrees that subagents create. Remove those by hand too.
 
+## Mutation testing
+
+`bun mutate` checks that the properties and the fitness functions catch what they claim to catch. `bun verify` runs it, so the pre-push hook runs it too. It takes about 30 seconds.
+
+- **Mutants**: `mutants.ts` changes `decider.ts` one small edit at a time, such as `>` to `>=` or a deleted statement. Each mutant that passes the type check must make a property fail.
+- **Probes**: `mutants.ts` also adds forbidden code to `decider.ts` and `api.ts`, such as `es.push(e)` or `Math.max(...)`. Each probe must trip the lint rule it names.
+
+A mutant that no test can kill is an equivalent mutant. Add it to `equivalents` in `mutants.ts` with the reason. The run fails on an entry that matches no surviving mutant.
+
+`bun mutate --matrix` runs every test on every mutant. It prints how many mutants each property kills and how many only that property kills. It takes about 3 minutes.
+
+Each job runs in a scratch copy of the repo in the temp directory. A mutant never touches the checkout or its `.hegel` database.
+
 ## Rules
 
-For information only. A lint rule or a property enforces every rule.
+For information only. A lint rule, a property or `bun mutate` enforces every rule.
 
 ### Domain
 
@@ -52,11 +66,13 @@ For information only. A lint rule or a property enforces every rule.
 | A corrupt state, event or command is a bug. It throws an assertion                                                                                                                          | `decideAssertsOnCorruptState`, `decideAssertsOnCorruptCommand`, `decideAssertsOnUnknownCommand`, `toCommandAssertsOnUnknownType`, `evolveAssertsOnCorruptState`, `evolveAssertsOnCorruptEvent`, `toEventAssertsOnCorruptData`     |
 | No code catches an assertion. A corrupt event log makes every request return 500                                                                                                            | lint `bank/no-try`; `apiCorruptLogFailsLoudly`                                                                                                                                                                                    |
 | Untrusted input becomes a `Command` only through `toCommand`. It rejects a bad amount with `invalid_amount`. `decide` accepts only parsed commands                                          | lint `typeCheck` (`tests/brands.ts`), `bank/mint-cents-in-decider`; `toCommandParsesValidCommands`, `invalidAmountRejected`, `decideAssertsOnCorruptCommand`                                                                      |
-| Untrusted data becomes an `Event` only through `toEvent`, never through a cast or an untyped `any`                                                                                          | lint `bank/mint-cents-in-decider`, `typescript/no-unsafe-assignment`, `typescript/no-unsafe-return`; `toEventRoundtripsValidEvents`                                                                                               |
+| Untrusted data becomes an `Event` only through `toEvent`, never through a cast or an untyped `any`. `toEvent` keeps only `type` and `amount`                                                | lint `bank/mint-cents-in-decider`, `typescript/no-unsafe-assignment`, `typescript/no-unsafe-return`; `toEventRoundtripsValidEvents`                                                                                               |
 | No code uses `any` or an unchecked cast. The one sanctioned cast is `forge()` in test code, which fabricates corrupt inputs                                                                 | type-aware lint `typescript/no-explicit-any`, `no-unsafe-*`, `strict-boolean-expressions`, `switch-exhaustiveness-check`, `restrict-*`, `no-floating-promises`, `no-misused-promises`; unused disable directives are errors       |
 | The API is a thin shell with no arithmetic, comparisons or event construction. State comes only from `fold`                                                                                 | lint `bank/no-domain-logic`, `no-restricted-imports`                                                                                                                                                                              |
 | The event log is append-only. A rejected command writes nothing                                                                                                                             | lint `bank/append-only-log`; `apiEventLogAppendOnly`, `apiHostileBodyLeavesBalance`                                                                                                                                               |
 | The API rebuilds state from the event log alone                                                                                                                                             | `apiReplaysFromEventLog`                                                                                                                                                                                                          |
+| Every mutant of the decider that passes the type check fails a property. `mutants.ts` lists each equivalent mutant with the reason                                                          | `bun mutate`                                                                                                                                                                                                                      |
+| Every fitness probe trips the lint rule it names                                                                                                                                            | `bun mutate`                                                                                                                                                                                                                      |
 
 ### API
 

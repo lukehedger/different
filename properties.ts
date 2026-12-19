@@ -533,7 +533,7 @@ export const catalog: Record<string, Property> = {
 
   toEventRoundtripsValidEvents: {
     description:
-      "toEvent(JSON.parse(JSON.stringify(event))) returns exactly the event's type and amount",
+      "toEvent(JSON.parse(JSON.stringify(row))) returns exactly the event's type and amount and drops every other field of the row",
     testCases: 2000,
     check: (tc) => {
       const event = tc.draw(
@@ -543,7 +543,12 @@ export const catalog: Record<string, Property> = {
         }),
         "event",
       );
-      equal(toEvent(JSON.parse(JSON.stringify(event))), event, "parsed event");
+      const extra = tc.draw(
+        gs.maps(gs.text(), json, { maxSize: 4 }).map((m) => Object.fromEntries(m)),
+        "extra fields",
+      );
+      const row: unknown = JSON.parse(JSON.stringify({ ...extra, ...event }));
+      equal(toEvent(row), event, "parsed event");
     },
   },
 
