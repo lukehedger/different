@@ -5,10 +5,10 @@
   "type": "module",
   "scripts": {
     "prepare": "git config core.hooksPath .githooks",
-    "start": "bun api.ts",
+    "start": "bun src/api.ts",
     "lint": "oxlint --deny-warnings",
     "test": "bun test",
-    "mutate": "bun mutate.ts",
+    "mutate": "bun checks/mutate/run.ts",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "verify": "bun run lint && bun run fmt:check && bun test && bun run mutate"

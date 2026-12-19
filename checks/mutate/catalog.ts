@@ -1,10 +1,10 @@
-// The mutation catalogue. `bun mutate` runs every entry through mutate.ts.
+// The mutation catalogue. `bun mutate` runs every entry through run.ts.
 // A mutant is a small change to the decider. A property must fail on it.
 // A probe is a forbidden construct. Its named fitness function must report it.
 
 import { RuleTester } from "oxlint/plugins-dev";
 
-import type { Node, NodeOf, Rule } from "./fitness";
+import type { Node, NodeOf, Rule } from "../lint/fitness";
 
 export type Mutant = {
   file: string;
@@ -24,15 +24,15 @@ export type Probe = {
   rule: string;
 };
 
-/** The files that mutate.ts mutates. */
-export const targets = ["decider.ts"];
+/** The files that run.ts mutates. */
+export const targets = ["src/decider.ts"];
 
 /**
  * Surviving mutants that no test can kill, keyed by `idOf`. Each entry gives the reason.
- * mutate.ts fails on an entry that matches no survivor, so this list cannot go stale.
+ * run.ts fails on an entry that matches no survivor, so this list cannot go stale.
  */
 export const equivalents: Record<string, string> = {
-  "decider.ts: return { balance }; | { → { ...state,":
+  "src/decider.ts: return { balance }; | { → { ...state,":
     "A State has one field. initialState and evolve build every State, so no State carries a second field for evolve to copy.",
 };
 
@@ -195,14 +195,14 @@ export function idOf(source: string, m: Mutant): string {
 
 const decider = (name: string, rule: string, code: string): Probe => ({
   name: `decider: ${name}`,
-  file: "decider.ts",
+  file: "src/decider.ts",
   before: "export const fold",
   code: `${code}\n`,
   rule,
 });
 const api = (name: string, rule: string, code: string): Probe => ({
   name: `api: ${name}`,
-  file: "api.ts",
+  file: "src/api.ts",
   before: "  return app;",
   code: `  ${code}\n`,
   rule,
@@ -277,7 +277,7 @@ export const probes: Probe[] = [
   ),
   {
     name: "api: import evolve",
-    file: "api.ts",
+    file: "src/api.ts",
     before: "import { Hono }",
     code: `import { evolve } from "./decider";\nexport const replay = evolve;\n`,
     rule: "eslint(no-restricted-imports)",

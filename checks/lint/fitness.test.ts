@@ -4,7 +4,7 @@ import { describe, it } from "bun:test";
 
 import { RuleTester } from "oxlint/plugins-dev";
 
-import plugin from "../fitness";
+import plugin from "./fitness";
 
 RuleTester.describe = describe;
 RuleTester.it = it;

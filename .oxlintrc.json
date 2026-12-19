@@ -6,10 +6,10 @@
     "denyWarnings": true,
     "reportUnusedDisableDirectives": "error"
   },
-  "jsPlugins": ["./fitness.ts"],
+  "jsPlugins": ["./checks/lint/fitness.ts"],
   "overrides": [
     {
-      "files": ["decider.ts"],
+      "files": ["src/decider.ts"],
       "rules": {
         "bank/self-contained": "error",
         "bank/throw-only-in-assert": "error",
@@ -39,7 +39,7 @@
       }
     },
     {
-      "files": ["api.ts"],
+      "files": ["src/api.ts"],
       "rules": {
         "bank/no-try": "error",
         "bank/no-domain-logic": "error",
@@ -60,7 +60,7 @@
     },
     {
       "files": ["*.ts"],
-      "excludeFiles": ["decider.ts", "properties.ts", "*.test.ts"],
+      "excludeFiles": ["src/decider.ts", "checks/properties/catalog.ts", "**/*.test.ts"],
       "rules": {
         "bank/mint-cents-in-decider": "error"
       }

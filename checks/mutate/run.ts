@@ -20,9 +20,9 @@ import {
   type Probe,
   probes,
   targets,
-} from "./mutants";
+} from "./catalog";
 
-const root = import.meta.dir;
+const root = join(import.meta.dir, "../..");
 const matrix = process.argv.includes("--matrix");
 const TEST_TIMEOUT_MS = 300_000;
 const TYPE_ERROR = /^typescript\(TS\d+\)$/;

@@ -4,8 +4,8 @@ import { expect, test } from "bun:test";
 
 import * as hegel from "@hegeldev/hegel";
 
-import { type Event, fold, toAmount, toBalance } from "../decider";
-import { catalog } from "../properties";
+import { type Event, fold, toAmount, toBalance } from "../../src/decider";
+import { catalog } from "./catalog";
 
 for (const [name, property] of Object.entries(catalog)) {
   test(

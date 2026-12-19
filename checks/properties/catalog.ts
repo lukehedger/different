@@ -1,12 +1,12 @@
 // The property catalogue. Each entry is one property, grounded in a rule in README.md.
-// Hegel runs every entry through tests/properties.test.ts.
+// Hegel runs every entry through catalog.test.ts.
 
 import { Database } from "bun:sqlite";
 
 import * as hegel from "@hegeldev/hegel";
 import * as gs from "@hegeldev/hegel/generators";
 
-import { createApp } from "./api";
+import { createApp } from "../../src/api";
 import {
   type Balance,
   type Command,
@@ -20,7 +20,7 @@ import {
   toBalance,
   toCommand,
   toEvent,
-} from "./decider";
+} from "../../src/decider";
 
 type Check = (tc: hegel.TestCase) => void | Promise<void>;
 export type Property = { description: string; testCases: number; check: Check };

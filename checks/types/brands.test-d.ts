@@ -1,7 +1,7 @@
 // Type-level tests. Lint `typeCheck` checks this file. Nothing runs it.
 // Each @ts-expect-error must stay an error. If a brand weakens, the directive goes unused and lint fails.
 
-import { type Amount, type Balance, type Command, toAmount, toBalance } from "../decider";
+import { type Amount, type Balance, type Command, toAmount, toBalance } from "../../src/decider";
 
 const balance: Balance = toBalance(1);
 const amount: Amount = toAmount(1);
