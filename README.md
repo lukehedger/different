@@ -8,38 +8,6 @@ Mechanically enforced software correctness.
 - **Properties**: the property catalogue and its tests
 - **Mutants**: the mutation catalogue, which tests the properties and the fitness functions
 
-## Parallel sessions
-
-`claude -w <name>` starts Claude Code in `.claude/worktrees/<name>`. The worktree has a detached HEAD at `origin/main` and no branch. Hooks in `.claude/hooks/` create and remove these worktrees.
-
-A plain `claude` session also moves into a worktree. `AGENTS.md` tells the agent to call `EnterWorktree` before it changes any files. That tool runs the same hooks. The first turns of the session still run in the main checkout.
-
-Work still goes straight to `main`:
-
-```sh
-git fetch && git rebase origin/main   # sync (no upstream, so plain `git pull` won't work)
-git push origin HEAD:main             # integrate (the pre-push `bun verify` still runs)
-```
-
-The remove hook refuses a worktree that has commits not on `origin/main`. It also refuses a worktree with uncommitted or untracked files. In a detached worktree, `HEAD` is the only ref that holds unpushed commits. Removing the worktree early loses them.
-
-A rewrite before the push, such as a squash, leaves the original commits off `origin/main`. The hook then keeps the worktree. Remove it by hand with `git worktree remove`.
-
-Claude Code keeps the worktrees that subagents create. Remove those by hand too.
-
-## Mutation testing
-
-`bun mutate` checks that the properties and the fitness functions catch what they claim to catch. `bun verify` runs it, so the pre-push hook runs it too. It takes about 30 seconds.
-
-- **Mutants**: `mutants.ts` changes `decider.ts` one small edit at a time, such as `>` to `>=` or a deleted statement. Each mutant that passes the type check must make a property fail.
-- **Probes**: `mutants.ts` also adds forbidden code to `decider.ts` and `api.ts`, such as `es.push(e)` or `Math.max(...)`. Each probe must trip the lint rule it names.
-
-A mutant that no test can kill is an equivalent mutant. Add it to `equivalents` in `mutants.ts` with the reason. The run fails on an entry that matches no surviving mutant.
-
-`bun mutate --matrix` runs every test on every mutant. It prints how many mutants each property kills and how many only that property kills. It takes about 3 minutes.
-
-Each job runs in a scratch copy of the repo in the temp directory. A mutant never touches the checkout or its `.hegel` database.
-
 ## Rules
 
 For information only. A lint rule, a property or `bun mutate` enforces every rule.
